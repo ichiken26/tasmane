@@ -36,6 +36,8 @@ services:
       TASMANE_IMPACT_TOKEN_SECRET: ${TASMANE_IMPACT_TOKEN_SECRET:?TASMANE_IMPACT_TOKEN_SECRET is required}
       TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY: ${TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY:?TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY is required}
       TASMANE_HTTP_ADDR: 0.0.0.0:8080
+      # 更新後に google-worker を起こす（compose 内部ネットワークのみ。ワーカーが DB をポーリングし続けないため）
+      TASMANE_GOOGLE_WORKER_WAKE_URL: http://google-worker:8091/wake
     networks:
       default: {}
       tunnel:
@@ -78,6 +80,10 @@ services:
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?GOOGLE_OAUTH_CLIENT_ID is required}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?GOOGLE_OAUTH_CLIENT_SECRET is required}
       TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY: ${TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY:?TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY is required}
+      # api からの起床通知の待受（ports は公開しない。default ネットワーク内のみ）
+      TASMANE_GOOGLE_WORKER_WAKE_ADDR: 0.0.0.0:8091
+      # 起床通知が無いときの最大待機（短くすると Neon の自動停止が効きにくくなる）
+      TASMANE_GOOGLE_WORKER_MAX_IDLE: ${TASMANE_GOOGLE_WORKER_MAX_IDLE:-1h}
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

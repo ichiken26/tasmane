@@ -162,6 +162,10 @@ func (c GoogleConsumer) Consume(ctx context.Context, job GoogleJob) error {
 	// Google APIの実行
 	err := c.Client.Execute(ctx, job)
 	if err == nil {
+		// 削除成功時は同期対応行が消えているため完了記録は不要（記録失敗でAckされず、ジョブが再取得され続けるのを防ぐ）
+		if job.Action == GoogleDeleteTask {
+			return nil
+		}
 		return c.Store.MarkSynced(ctx, job)
 	}
 	// 非APIエラーの失敗記録

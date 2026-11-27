@@ -28,6 +28,8 @@ type Handler struct {
 	Advices       application.Advices
 	GoogleJobs    application.GoogleJobs
 	GoogleQueries application.GoogleQueries
+	// Google 同期ワーカーの起床通知（未設定ならワーカーは自身の待機上限で拾う）
+	GoogleWake GoogleWaker
 }
 
 // ステータス遷移のリクエスト本体
@@ -49,6 +51,7 @@ func NewRouter(handler Handler) http.Handler {
 	router := chi.NewRouter()
 	router.Use(identityOverrideGuard)
 	router.Use(handler.autoGoogleSync)
+	router.Use(handler.wakeGoogleWorker)
 	router.Post("/v1/tasks/{taskId}/transition", handler.transitionTask)
 	router.Get("/v1/tasks/{taskId}", handler.getTask)
 	router.Patch("/v1/tasks/{taskId}", handler.updateTask)

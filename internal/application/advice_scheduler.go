@@ -66,3 +66,17 @@ func (s AdviceScheduler) RunOnce(ctx context.Context) error {
 	_, err = s.Advices.Cleanup(ctx, now)
 	return err
 }
+
+// 次回の生成予定時刻（対象ユーザーの最も早い現地4時。対象なしは ok=false）
+func (s AdviceScheduler) NextRun(ctx context.Context) (time.Time, bool, error) {
+	now := time.Now().UTC()
+	if s.Now != nil {
+		now = s.Now()
+	}
+	users, err := s.Users.ListAdviceUsers(ctx)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	next, ok := domain.NextAdviceRun(now, users)
+	return next, ok, nil
+}

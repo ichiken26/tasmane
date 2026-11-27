@@ -100,12 +100,34 @@ func (h Handler) autoGoogleSync(next http.Handler) http.Handler {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 			go func() {
 				defer cancel()
-				if _, err := h.GoogleJobs.TriggerIfDue(ctx, userID); err != nil {
+				enqueued, err := h.GoogleJobs.TriggerIfDue(ctx, userID)
+				if err != nil {
 					log.Printf("auto google sync: %v", err)
+				}
+				if enqueued && h.GoogleWake != nil {
+					h.GoogleWake.Notify()
 				}
 			}()
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+// Google 同期ワーカーの起床通知境界
+type GoogleWaker interface{ Notify() }
+
+// 更新系リクエストの処理後（コミット済み）に Google 同期ワーカーを起こす
+// タスク更新は同一トランザクションで同期ジョブを積むため、ワーカーは DB を細かくポーリングせずに追従できる
+func (h Handler) wakeGoogleWorker(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			return
+		}
+		if h.GoogleWake != nil {
+			h.GoogleWake.Notify()
+		}
 	})
 }
 

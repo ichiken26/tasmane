@@ -44,3 +44,19 @@ func NextDailyRun(now time.Time, timezone string) (time.Time, error) {
 	}
 	return next, nil
 }
+
+// 全対象ユーザーのうち最も早い次回現地4時（不正なTimezoneのユーザーは除外）
+func NextAdviceRun(now time.Time, users []AdviceUser) (time.Time, bool) {
+	var earliest time.Time
+	found := false
+	for _, user := range users {
+		next, err := NextDailyRun(now, user.Timezone)
+		if err != nil {
+			continue
+		}
+		if !found || next.Before(earliest) {
+			earliest, found = next, true
+		}
+	}
+	return earliest, found
+}

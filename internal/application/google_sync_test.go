@@ -102,3 +102,19 @@ func TestGoogleConsumerKeepsOriginalErrorWhenRecordingFails(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// 同期行を記録しない削除ストア（削除成功で同期対応行が消えた状態）
+type deletedRowStore struct{ syncStoreStub }
+
+// 同期行が無いための完了記録拒否
+func (s *deletedRowStore) MarkSynced(context.Context, GoogleJob) error {
+	return errors.New("no sync row")
+}
+
+// 削除ジョブの成功は同期完了の記録を要さない（同期対応行は削除済みで、記録失敗によるジョブの無限再取得を防ぐ）
+func TestGoogleConsumerDeleteSuccessDoesNotRequireSyncRow(t *testing.T) {
+	consumer := GoogleConsumer{Client: &clientStub{}, Store: &deletedRowStore{}, Queue: &queueStub{}}
+	if err := consumer.Consume(context.Background(), GoogleJob{UserID: "u", TaskID: "t", Action: GoogleDeleteTask}); err != nil {
+		t.Fatalf("delete job should be acknowledged, got %v", err)
+	}
+}

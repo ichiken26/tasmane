@@ -87,6 +87,17 @@ func intervalLiteral(duration time.Duration) string {
 	return fmt.Sprintf("%f seconds", duration.Seconds())
 }
 
+// 次にクレーム可能になるジョブの時刻（未クレームは available_at、クレーム済みはリース切れ時刻。ジョブなしは ok=false）
+// ワーカーはこの時刻まで DB へ問い合わせずに待機できる
+func (p *Postgres) NextGoogleJobAt(ctx context.Context, lease time.Duration) (time.Time, bool, error) {
+	var next sql.NullTime
+	err := p.database.QueryRowContext(ctx, `SELECT min(CASE WHEN claimed_at IS NULL THEN available_at ELSE greatest(available_at, claimed_at+$1::interval) END) FROM google_sync_jobs`, intervalLiteral(lease)).Scan(&next)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("next google job time: %w", err)
+	}
+	return next.Time, next.Valid, nil
+}
+
 // 同期ジョブの完了削除
 func (p *Postgres) Ack(ctx context.Context, jobID, workerID string) error {
 	// 所有ジョブの削除

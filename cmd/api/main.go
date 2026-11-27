@@ -17,6 +17,7 @@ import (
 	googleintegration "tasmane/internal/integration/google"
 	"tasmane/internal/repository"
 	"tasmane/internal/transport/httpapi"
+	"tasmane/internal/wake"
 	_ "time/tzdata"
 )
 
@@ -57,6 +58,8 @@ func main() {
 		GoogleJobs:    application.GoogleJobs{Queue: store},
 		GoogleQueries: application.GoogleQueries{Repo: store},
 		Advices:       application.Advices{Repo: store},
+		// 更新後に Google 同期ワーカーを起こす（未設定ならワーカーは自身の待機上限で拾う）
+		GoogleWake: wake.NewClient(os.Getenv("TASMANE_GOOGLE_WORKER_WAKE_URL")),
 	})
 	mux := http.NewServeMux()
 	(httpapi.Health{DB: database}).Register(mux)
