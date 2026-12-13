@@ -100,8 +100,12 @@ services:
       target: advice-scheduler
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:?GEMINI_API_KEY is required}
+      # Gemini（主）と Cloudflare Workers AI（Gemini 失敗時のフォールバック）。少なくとも一方が必要
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_AI_API_TOKEN: ${CLOUDFLARE_AI_API_TOKEN:-}
+      CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-@cf/qwen/qwen3.8-27b}
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

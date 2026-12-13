@@ -60,3 +60,15 @@ func NextAdviceRun(now time.Time, users []AdviceUser) (time.Time, bool) {
 	}
 	return earliest, found
 }
+
+// 助言生成の対象（ユーザー全体は GenreID=nil、ジャンル別は未削除ジャンル）と最終生成時刻
+type AdviceTarget struct {
+	UserID, Timezone string
+	GenreID          *string
+	LastGeneratedAt  *time.Time
+}
+
+// 生成判定・次回時刻計算用のユーザー表現
+func (t AdviceTarget) AdviceUser() AdviceUser {
+	return AdviceUser{UserID: t.UserID, Timezone: t.Timezone, LastGeneratedAt: t.LastGeneratedAt}
+}

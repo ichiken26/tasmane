@@ -72,26 +72,34 @@ func (p *Postgres) DeleteExpiredAdvice(ctx context.Context, now time.Time) (int6
 	return result.RowsAffected()
 }
 
-// アドバイス対象ユーザーの一覧
-func (p *Postgres) ListAdviceUsers(ctx context.Context) ([]domain.AdviceUser, error) {
-	// 対象ユーザーの取得
-	rows, err := p.database.QueryContext(ctx, `SELECT users.id,users.timezone,MAX(advice.generated_at) FROM users LEFT JOIN ai_advices advice ON advice.user_id=users.id AND advice.genre_id IS NULL GROUP BY users.id,users.timezone ORDER BY users.id`)
+// 助言対象（ユーザー全体＋未削除ジャンル）ごとの最終生成時刻
+func (p *Postgres) ListAdviceTargets(ctx context.Context) ([]domain.AdviceTarget, error) {
+	rows, err := p.database.QueryContext(ctx, `SELECT users.id, users.timezone, target.genre_id,
+    (SELECT MAX(advice.generated_at) FROM ai_advices advice WHERE advice.user_id=users.id AND advice.genre_id IS NOT DISTINCT FROM target.genre_id)
+  FROM users CROSS JOIN LATERAL (
+    SELECT NULL::uuid AS genre_id
+    UNION ALL SELECT genres.id FROM genres WHERE genres.user_id=users.id AND genres.deleted_at IS NULL
+  ) target
+  ORDER BY users.id, target.genre_id NULLS FIRST`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []domain.AdviceUser{}
+	out := []domain.AdviceTarget{}
 	for rows.Next() {
-		var user domain.AdviceUser
+		var target domain.AdviceTarget
+		var genre sql.NullString
 		var last sql.NullTime
-		// ユーザー行のスキャン
-		if err := rows.Scan(&user.UserID, &user.Timezone, &last); err != nil {
+		if err := rows.Scan(&target.UserID, &target.Timezone, &genre, &last); err != nil {
 			return nil, err
 		}
-		if last.Valid {
-			user.LastGeneratedAt = &last.Time
+		if genre.Valid {
+			target.GenreID = &genre.String
 		}
-		out = append(out, user)
+		if last.Valid {
+			target.LastGeneratedAt = &last.Time
+		}
+		out = append(out, target)
 	}
 	return out, rows.Err()
 }

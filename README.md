@@ -32,7 +32,7 @@ export TASMANE_GOOGLE_TOKEN_ENCRYPTION_KEY='32-byte-secret-or-base64'
 
 workerはPostgreSQLのdurable queueを`FOR UPDATE SKIP LOCKED`でleaseし、429/5xxを指数backoff、401/403をtoken refresh後に再試行する。ユーザー単位同期lock、専用`Tasmane` Task List、field snapshot conflict、Google-only import candidateをDBへ永続化する。`POST /v1/google/sync`は同期をqueueへ投入して202、既に同期中なら409を返す。
 
-Neon の自動停止（無操作5分）を妨げないよう、workerは空のqueueをポーリングし続けない。次にclaim可能になる時刻（遅延再試行・lease切れ）まで待ち、APIが更新系リクエストの後に`TASMANE_GOOGLE_WORKER_WAKE_URL`（workerの`TASMANE_GOOGLE_WORKER_WAKE_ADDR`で待ち受ける`POST /wake`）へ起床通知を送る。通知が無い場合の最大待機は`TASMANE_GOOGLE_WORKER_MAX_IDLE`（既定1h）。ローカルで同期をすぐ確認したい場合は両方を設定する（例: `TASMANE_GOOGLE_WORKER_WAKE_ADDR=127.0.0.1:8091`、`TASMANE_GOOGLE_WORKER_WAKE_URL=http://127.0.0.1:8091/wake`）。advice-schedulerも毎分ではなく、対象ユーザーの次の現地4時（失敗時は5分からの指数バックオフ、最大6h）まで待機する。
+Neon の自動停止（無操作5分）を妨げないよう、workerは空のqueueをポーリングし続けない。次にclaim可能になる時刻（遅延再試行・lease切れ）まで待ち、APIが更新系リクエストの後に`TASMANE_GOOGLE_WORKER_WAKE_URL`（workerの`TASMANE_GOOGLE_WORKER_WAKE_ADDR`で待ち受ける`POST /wake`）へ起床通知を送る。通知が無い場合の最大待機は`TASMANE_GOOGLE_WORKER_MAX_IDLE`（既定1h）。ローカルで同期をすぐ確認したい場合は両方を設定する（例: `TASMANE_GOOGLE_WORKER_WAKE_ADDR=127.0.0.1:8091`、`TASMANE_GOOGLE_WORKER_WAKE_URL=http://127.0.0.1:8091/wake`）。advice-schedulerも毎分ではなく、対象ユーザーの次の現地4時（失敗時は5分からの指数バックオフ、最大6h）まで待機する。助言は期限の来た全対象（ユーザー全体・ジャンル別）を1回の呼び出しへまとめて生成し（ソース6万文字ごとに分割、呼び出し間は15秒）、ソースが前回と同じ対象は呼び出さない。応答に欠けた対象だけが次回の再試行に残る。Geminiが失敗（429・タイムアウト等）したら`CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_AI_API_TOKEN`設定時にWorkers AI（`CLOUDFLARE_AI_MODEL`、既定`@cf/qwen/qwen3.8-27b`）へフォールバックする。フォールバックが無く429の再試行待ちが返った場合はその時間（最大6h）待つ。
 
 Frontend開発は`npm run dev`、本番相当ビルドは`npm run build`。`verify.sh`はFrontendのtest/lint/typecheck/buildとGoのformat/vet/test/buildを一工程でも省略せず実行する。
 

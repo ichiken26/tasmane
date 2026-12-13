@@ -46,14 +46,11 @@ func (a Advices) Generate(ctx context.Context, userID string, genreID *string, s
 	if userID == "" {
 		return domain.Advice{}, domain.ErrForbidden
 	}
-	// 入力ソースの正規化JSON化
-	canonical, err := json.Marshal(source)
+	// 入力ソースの正規化JSONとハッシュ
+	canonical, hash, err := adviceSource(source)
 	if err != nil {
 		return domain.Advice{}, err
 	}
-	// ソースハッシュの算出
-	sum := sha256.Sum256(canonical)
-	hash := hex.EncodeToString(sum[:])
 	// 同一ハッシュ助言の再利用
 	if existing, err := a.Repo.FindAdvice(ctx, userID, genreID, hash); err == nil {
 		return existing, nil
@@ -70,6 +67,16 @@ func (a Advices) Generate(ctx context.Context, userID string, genreID *string, s
 	}
 	// 30日後期限付き助言の保存
 	return a.Repo.SaveAdvice(ctx, domain.Advice{UserID: userID, GenreID: genreID, Content: text, SourceHash: hash, GeneratedAt: now, ExpiresAt: now.AddDate(0, 0, 30)})
+}
+
+// 入力ソースの正規化JSONとソースハッシュ（同一ソースの助言再利用キー）
+func adviceSource(source any) ([]byte, string, error) {
+	canonical, err := json.Marshal(source)
+	if err != nil {
+		return nil, "", err
+	}
+	sum := sha256.Sum256(canonical)
+	return canonical, hex.EncodeToString(sum[:]), nil
 }
 
 // 期限切れ助言の削除
